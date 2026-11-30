@@ -386,7 +386,7 @@ const STATIONS_DATA = [
     "photo": "FOTOS/B8 BOSA.jpg",
     "hasBim": true,
     "bimModel": "BIM aplicacion/B8_Bosa_visor_3D.html",
-    "bimThumb": "BIM aplicacion/B8_Bosa_vista_general.png",
+    "bimThumb": "BIM aplicacion/B8_Bosa_vista_general.jpg",
     "tags": [
       "Compañía 5",
       "Bosa Central",

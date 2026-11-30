@@ -12,17 +12,18 @@ class BomberosMapViewer {
     this.mapContainerId = mapContainerId;
     this.map = null;
     this.localitiesLayer = null;
+    this.localitiesVisible = true;
     this.stationsLayerGroup = null;
     this.markersMap = new Map();
     this.currentFilter = 'all';
     this.searchQuery = '';
     this.baseLayers = {};
+    this.activeBasemapKey = 'satellite';
     this.isInitialized = false;
 
-    // Urban Bogotá default bounds (framing B-14 in north to B-10 in south)
     this.bogotaBounds = L.latLngBounds(
-      [4.4900, -74.2400], // Southwest
-      [4.7700, -74.0100]  // Northeast
+      [4.4900, -74.2400],
+      [4.7700, -74.0100]
     );
   }
 
@@ -31,7 +32,6 @@ class BomberosMapViewer {
     const container = document.getElementById(this.mapContainerId);
     if (!container) return;
 
-    // Initialize Leaflet Map
     this.map = L.map(this.mapContainerId, {
       center: [4.6350, -74.1100],
       zoom: 11,
@@ -40,31 +40,26 @@ class BomberosMapViewer {
       zoomControl: false
     });
 
-    // Add Zoom Control at bottom-left
     L.control.zoom({ position: 'bottomleft' }).addTo(this.map);
 
-    // 1. Setup 100% Free Open Basemaps (NO API KEY REQUIRED)
-    // Primary Default: Esri World Dark Gray Canvas
+    // 1. Capas base gratuitas (sin API Key)
     const esriDark = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}', {
-      attribution: 'Esri, HERE, DeLorme, MapmyIndia &copy; OpenStreetMap',
+      attribution: 'Esri, HERE, DeLorme &copy; OpenStreetMap',
       maxZoom: 16
     });
 
-    // Esri Dark Labels overlay for street context
     const esriDarkLabels = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}', {
       maxZoom: 16,
       pane: 'shadowPane'
     });
 
-    // OpenStreetMap Standard (100% open free)
     const osmTiles = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
       maxZoom: 19
     });
 
-    // Esri Satellite (World Imagery) + Labels
     const esriSatellite = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
-      attribution: 'Source: Esri, Maxar, Earthstar Geographics, CNES/Airbus DS',
+      attribution: 'Esri, Maxar, Earthstar Geographics',
       maxZoom: 18
     });
 
@@ -73,15 +68,10 @@ class BomberosMapViewer {
       pane: 'shadowPane'
     });
 
-    // Esri Streets (World Street Map)
     const esriStreets = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
-      attribution: 'Source: Esri, DeLorme, NAVTEQ, USGS, Intermap',
+      attribution: 'Esri, DeLorme, NAVTEQ, USGS',
       maxZoom: 18
     });
-
-    // Add default layers: Esri World Imagery (Satellite) + Street/Place Labels
-    esriSatellite.addTo(this.map);
-    esriSatelliteLabels.addTo(this.map);
 
     this.baseLayers = {
       satellite: L.layerGroup([esriSatellite, esriSatelliteLabels]),
@@ -90,22 +80,24 @@ class BomberosMapViewer {
       esri_streets: esriStreets
     };
 
-    // 2. Setup Localities GeoJSON Layer
+    // Agregar satélite predeterminado a través del LayerGroup para conmutación limpia
+    this.baseLayers.satellite.addTo(this.map);
+    this.activeBasemapKey = 'satellite';
+
+    // 2. Polígonos de Localidades
     this.setupLocalitiesLayer();
 
-    // 3. Setup Stations Markers Layer
+    // 3. Marcadores de Estaciones
     this.setupStationsLayer();
 
-    // 4. Initial Fit to Urban Bogotá Perimeter
+    // 4. Encuadre inicial de Bogotá urbana
     this.map.fitBounds(this.bogotaBounds, { padding: [25, 25] });
-
     this.isInitialized = true;
 
-    // Invalidate map size after animation / slide load
     setTimeout(() => {
       this.map.invalidateSize();
       this.map.fitBounds(this.bogotaBounds, { padding: [25, 25] });
-    }, 350);
+    }, 320);
   }
 
   setupLocalitiesLayer() {
@@ -117,23 +109,23 @@ class BomberosMapViewer {
         const color = props.color || '#3b82f6';
         return {
           fillColor: color,
-          fillOpacity: 0.32,
+          fillOpacity: 0.28,
           color: '#ffffff',
           weight: 1.5,
-          opacity: 0.85
+          opacity: 0.8
         };
       },
       onEachFeature: (feature, layer) => {
         const p = feature.properties || {};
         const tooltipHtml = `
-          <div style="font-family: inherit; font-size: 12px; color: #fff; min-width: 170px;">
-            <div style="font-size: 14px; font-weight: 800; color: #facc15; border-bottom: 1px solid rgba(255,255,255,0.2); padding-bottom: 3px; margin-bottom: 4px;">
+          <div style="font-size: 11.5px; color: #f8fafc; min-width: 185px; line-height: 1.45;">
+            <div style="font-size: 13px; font-weight: 800; color: #fbbf24; border-bottom: 1px solid rgba(148,163,184,0.25); padding-bottom: 4px; margin-bottom: 5px;">
               ${p.nombre || 'Localidad'}
             </div>
-            <div><b>Distrito:</b> ${p.distrito || 'N/A'}</div>
-            <div><b>Compañía:</b> <span style="color:${p.color || '#fff'}; font-weight:700;">${p.compania || 'N/A'}</span></div>
-            <div><b>Comandante:</b> ${p.lider || 'N/A'}</div>
-            <div style="margin-top: 3px;"><b>Estaciones:</b> ${p.estaciones || 'N/A'}</div>
+            <div><span style="color:#94a3b8;">Distrito:</span> ${p.distrito || 'N/A'}</div>
+            <div><span style="color:#94a3b8;">Compañía:</span> <span style="color:${p.color || '#fff'}; font-weight:700;">${p.compania || 'N/A'}</span></div>
+            <div><span style="color:#94a3b8;">Comandante:</span> ${p.lider || 'N/A'}</div>
+            <div style="margin-top: 3px;"><span style="color:#94a3b8;">Estaciones:</span> <b>${p.estaciones || 'N/A'}</b></div>
           </div>
         `;
         layer.bindTooltip(tooltipHtml, {
@@ -146,20 +138,31 @@ class BomberosMapViewer {
           mouseover: (e) => {
             const l = e.target;
             l.setStyle({
-              fillOpacity: 0.55,
-              weight: 3,
+              fillOpacity: 0.5,
+              weight: 2.5,
               color: '#ffffff'
             });
             if (!L.Browser.ie && !L.Browser.opera && !L.Browser.edge) {
               l.bringToFront();
             }
           },
-          mouseout: (e) => {
+          mouseout: () => {
             this.updateLayerStyles();
           }
         });
       }
     }).addTo(this.map);
+  }
+
+  toggleLocalities() {
+    if (!this.localitiesLayer) return false;
+    this.localitiesVisible = !this.localitiesVisible;
+    if (this.localitiesVisible) {
+      this.localitiesLayer.addTo(this.map);
+    } else {
+      this.map.removeLayer(this.localitiesLayer);
+    }
+    return this.localitiesVisible;
   }
 
   setupStationsLayer() {
@@ -169,12 +172,12 @@ class BomberosMapViewer {
 
     STATIONS_DATA.forEach((st) => {
       const isCO = st.id === 'CO';
-      const markerColor = st.companyColor || '#ef4444';
-      
+      const markerColor = st.companyColor || '#dc2626';
+
       const customIcon = L.divIcon({
         className: 'fire-custom-marker',
         html: `
-          <div class="marker-inner-shield" style="background: ${markerColor}; ${isCO ? 'box-shadow: 0 0 16px #ef4444; border-color: #fef08a;' : ''}">
+          <div class="marker-inner-shield" style="background: ${markerColor}; ${isCO ? 'box-shadow: 0 0 14px #e11d48; border-color: #fde047;' : ''}${st.hasBim ? 'box-shadow: 0 0 14px rgba(245,158,11,0.75); border-color: #fbbf24;' : ''}">
             <span>${st.id}</span>
           </div>
         `,
@@ -183,35 +186,47 @@ class BomberosMapViewer {
         popupAnchor: [0, -20]
       });
 
-      const marker = L.marker([st.lat, st.lon], { icon: customIcon });
+      const marker = L.marker([st.lat, st.lon], {
+        icon: customIcon,
+        zIndexOffset: isCO ? 350 : (st.hasBim ? 200 : 0)
+      });
 
-      // Rich Popup
       const popupContent = `
-        <div style="font-family: 'Segoe UI', sans-serif; width: 260px; color: #1e293b;">
-          <div style="position: relative; height: 110px; border-radius: 8px; overflow: hidden; margin-bottom: 8px;">
-            <img src="${encodeURI(st.photo)}" alt="${st.name}" style="width: 100%; height: 100%; object-fit: cover;">
-            <div style="position: absolute; top: 6px; left: 6px; background: rgba(0,0,0,0.75); color: #fff; padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: 800;">
-              ${st.id}
+        <div class="gis-popup-card">
+          <div class="gis-popup-media">
+            <img src="${encodeURI(st.photo)}" alt="${st.name}">
+            <span class="gis-popup-id">${st.id}</span>
+            <span class="gis-popup-comp" style="background: ${markerColor};">${st.company}</span>
+          </div>
+          <div class="gis-popup-body">
+            <h4 class="gis-popup-title">${st.name}</h4>
+            ${st.subtitle ? `<div class="gis-popup-sub">${st.subtitle}</div>` : ''}
+            <div class="gis-popup-meta">
+              <div><b>Dirección:</b> ${st.address}</div>
+              <div><b>Localidad:</b> ${st.locality}</div>
+              <div><b>Comandante:</b> ${st.companyLeader}</div>
             </div>
-            <div style="position: absolute; bottom: 6px; right: 6px; background: ${markerColor}; color: #fff; padding: 2px 8px; border-radius: 4px; font-size: 10px; font-weight: 700;">
-              ${st.company}
+            <div class="gis-popup-actions">
+              <button class="gis-popup-btn" onclick="window.appPresentation.goToStation('${st.id}')">
+                <span>Ver Ficha Técnica Completa</span> &rarr;
+              </button>
+              ${st.hasBim ? `
+                <button class="gis-popup-btn gis-popup-btn-bim" onclick="window.appPresentation.openBimModal('${st.id}')">
+                  <span>Explorar Modelo BIM 3D</span>
+                </button>
+              ` : ''}
             </div>
           </div>
-          <h4 style="margin: 0 0 4px 0; font-size: 14px; font-weight: 800; color: #0f172a;">${st.name}</h4>
-          ${st.subtitle ? `<div style="font-size: 11px; color: #64748b; margin-bottom: 6px;">${st.subtitle}</div>` : ''}
-          <div style="font-size: 11.5px; line-height: 1.5; color: #334155; margin-bottom: 8px;">
-            <div><b>Dirección:</b> ${st.address}</div>
-            <div><b>Localidad:</b> ${st.locality}</div>
-            <div><b>Jurisdicción:</b> ${st.company}</div>
-            <div><b>Comandante:</b> ${st.companyLeader}</div>
-          </div>
-          <button onclick="window.appPresentation.goToStation('${st.id}')" style="width: 100%; background: #b91c1c; color: #fff; border: none; padding: 7px 10px; border-radius: 6px; font-size: 11px; font-weight: 700; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 6px;">
-            <span>Ver Ficha Operativa Completa</span> &rarr;
-          </button>
         </div>
       `;
 
-      marker.bindPopup(popupContent, { maxWidth: 280 });
+      marker.bindPopup(popupContent, {
+        maxWidth: 285,
+        closeButton: true,
+        autoPan: true,
+        autoPanPaddingTopLeft: L.point(20, 78),
+        autoPanPaddingBottomRight: L.point(230, 32)
+      });
       marker.stationData = st;
 
       this.stationsLayerGroup.addLayer(marker);
@@ -247,10 +262,10 @@ class BomberosMapViewer {
 
       layer.setStyle({
         fillColor: p.color || '#3b82f6',
-        fillOpacity: isDimmed ? 0.08 : 0.35,
+        fillOpacity: isDimmed ? 0.07 : 0.3,
         color: isDimmed ? 'rgba(255,255,255,0.2)' : '#ffffff',
-        weight: isDimmed ? 1 : 1.8,
-        opacity: isDimmed ? 0.3 : 0.9
+        weight: isDimmed ? 1 : 1.6,
+        opacity: isDimmed ? 0.3 : 0.85
       });
     });
   }
@@ -261,7 +276,6 @@ class BomberosMapViewer {
     let visibleCount = 0;
     const bounds = L.latLngBounds([]);
 
-    // 1. Filter Station Markers
     this.markersMap.forEach((marker) => {
       const st = marker.stationData;
       let matchesFilter = true;
@@ -294,10 +308,8 @@ class BomberosMapViewer {
       }
     });
 
-    // 2. Synchronize Localities Polygons with the filter
     this.updateLayerStyles();
 
-    // Update Counter Element
     const counterEl = document.getElementById('gis-visible-counter');
     if (counterEl) {
       if (visibleCount === 1) {
@@ -317,12 +329,14 @@ class BomberosMapViewer {
   }
 
   switchBasemap(type) {
+    if (!this.baseLayers[type]) return;
     Object.keys(this.baseLayers).forEach(k => {
-      this.map.removeLayer(this.baseLayers[k]);
+      if (this.map.hasLayer(this.baseLayers[k])) {
+        this.map.removeLayer(this.baseLayers[k]);
+      }
     });
-    if (this.baseLayers[type]) {
-      this.baseLayers[type].addTo(this.map);
-    }
+    this.baseLayers[type].addTo(this.map);
+    this.activeBasemapKey = type;
   }
 
   zoomToStation(stationId) {
